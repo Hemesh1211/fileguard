@@ -1,0 +1,4 @@
+FileGuard Monitored Asset Register
+----------------------------------
+All configuration files, scripts, and policy manifests in this directory
+are protected by SHA-256 baseline verification and real-time Watchdog monitoring.

@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# FileGuard runtime data (SQLite DB, WAL, local alert logs)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+alerts.log
+
+# Testing & caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/

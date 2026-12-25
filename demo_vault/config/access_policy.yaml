@@ -1,0 +1,7 @@
+version: 1
+default_action: deny
+rules:
+  - role: admin
+    allow: [read, write, audit]
+  - role: analyst
+    allow: [read, audit]

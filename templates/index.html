@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FileGuard — File Integrity Monitoring System</title>
+  <meta name="description" content="Real-time local file integrity monitoring with SHA-256 baselines, Watchdog change detection, alert history, baseline comparison, and forensic investigation reports.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232dd4bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" aria-label="Primary Navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">FileGuard</span>
+          <span class="brand-sub">Integrity Monitor</span>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="overview" id="nav-overview" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-view="targets" id="nav-targets" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>Monitored Targets</span>
+        </button>
+        <button class="nav-item" data-view="baselines" id="nav-baselines" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+          <span>Baselines</span>
+        </button>
+        <button class="nav-item" data-view="compare" id="nav-compare" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          <span>Compare</span>
+        </button>
+        <button class="nav-item" data-view="events" id="nav-events" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>Change History</span>
+          <span class="nav-badge hidden" id="sidebar-alert-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="reports" id="nav-reports" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Reports</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-panel">
+          <div class="status-row">
+            <span class="status-dot" id="watchdog-dot"></span>
+            <span class="status-label" id="watchdog-status-text">Checking monitor…</span>
+          </div>
+          <div class="status-row subtle">
+            <span class="status-dot small" id="sse-dot"></span>
+            <span class="status-meta" id="sse-status-text">Stream connecting</span>
+          </div>
+        </div>
+
+        <button class="btn btn-sm btn-block btn-secondary" id="toggle-monitor-btn" type="button">
+          Pause Monitor
+        </button>
+
+        <div class="pref-row">
+          <label class="toggle-inline" for="sound-toggle">
+            <input type="checkbox" id="sound-toggle">
+            <span>Alert chime</span>
+          </label>
+          <label class="toggle-inline" for="desktop-notify-toggle">
+            <input type="checkbox" id="desktop-notify-toggle">
+            <span>OS notify</span>
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-area">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Overview</h1>
+          <p class="page-subtitle" id="page-subtitle">Real-time SHA-256 endpoint integrity status and local alerts.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="btn-quick-verify" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Verify Integrity
+          </button>
+          <button class="btn btn-primary" id="btn-quick-baseline" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            New Baseline
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW: Overview -->
+      <section class="view active" id="view-overview">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Tracked Files</span>
+            <strong class="kpi-value tabular" id="kpi-files">0</strong>
+            <span class="kpi-meta" id="kpi-bytes">0 B across active baselines</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Monitored Targets</span>
+            <strong class="kpi-value tabular" id="kpi-dirs">0</strong>
+            <span class="kpi-meta" id="kpi-dirs-meta">0 active Watchdog watches</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Open Alerts</span>
+            <strong class="kpi-value tabular" id="kpi-unack">0</strong>
+            <span class="kpi-meta" id="kpi-total-events">0 total recorded events</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Saved Baselines</span>
+            <strong class="kpi-value tabular" id="kpi-baselines">0</strong>
+            <span class="kpi-meta" id="kpi-reports">0 investigation reports</span>
+          </div>
+        </div>
+
+        <!-- Severity distribution & Watchdog quick demo bar -->
+        <div class="overview-split">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Open Alert Severity</h2>
+              <button class="link-btn" id="btn-view-all-events" type="button">Open history →</button>
+            </div>
+            <div class="sev-breakdown" id="sev-breakdown">
+              <div class="sev-item">
+                <span class="badge sev-CRITICAL">CRITICAL</span>
+                <div class="sev-bar-track"><div class="sev-bar-fill fill-critical" id="bar-critical" style="width:0%"></div></div>
+                <strong class="tabular" id="cnt-critical">0</strong>
+              </div>
+              <div class="sev-item">
+                <span class="badge sev-HIGH">HIGH</span>
+                <div class="sev-bar-track"><div class="sev-bar-fill fill-high" id="bar-high" style="width:0%"></div></div>
+                <strong class="tabular" id="cnt-high">0</strong>
+              </div>
+              <div class="sev-item">
+                <span class="badge sev-MEDIUM">MEDIUM</span>
+                <div class="sev-bar-track"><div class="sev-bar-fill fill-medium" id="bar-medium" style="width:0%"></div></div>
+                <strong class="tabular" id="cnt-medium">0</strong>
+              </div>
+              <div class="sev-item">
+                <span class="badge sev-LOW">LOW</span>
+                <div class="sev-bar-track"><div class="sev-bar-fill fill-low" id="bar-low" style="width:0%"></div></div>
+                <strong class="tabular" id="cnt-low">0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Safe Demo Sandbox</h2>
+              <span class="mono-subtle">demo_vault/</span>
+            </div>
+            <p class="panel-desc">Trigger real filesystem events inside the isolated demo directory to observe Watchdog detection, SHA-256 diffing, and live local alerts.</p>
+            <div class="demo-actions">
+              <button class="btn btn-sm btn-secondary" data-demo="create" type="button">Simulate Create</button>
+              <button class="btn btn-sm btn-secondary" data-demo="modify" type="button">Simulate Modify</button>
+              <button class="btn btn-sm btn-secondary" data-demo="chmod" type="button">Simulate Chmod</button>
+              <button class="btn btn-sm btn-danger-outline" data-demo="delete" type="button">Simulate Delete</button>
+              <button class="btn btn-sm btn-ghost" data-demo="reset" type="button">Reset Vault</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Recent Integrity Events</h2>
+            <div class="header-tools">
+              <button class="btn btn-sm btn-ghost" id="btn-ack-all-overview" type="button">Acknowledge All</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>Severity</th>
+                  <th>Event</th>
+                  <th>File Path</th>
+                  <th>SHA-256 Delta</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="overview-events-body">
+                <tr><td colspan="6" class="empty-cell">No change events detected yet. Files match baseline integrity.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Monitored Targets -->
+      <section class="view" id="view-targets">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Configured Directories</h2>
+            <button class="btn btn-sm btn-primary" id="btn-open-add-dir" type="button">Add Directory</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Target</th>
+                  <th>Absolute Path</th>
+                  <th>Active Baseline</th>
+                  <th>Mode</th>
+                  <th>Open Alerts</th>
+                  <th>Status</th>
+                  <th class="col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="targets-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Baselines & Verification -->
+      <section class="view" id="view-baselines">
+        <div id="verify-result-container" class="hidden"></div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>SHA-256 Baselines</h2>
+            <div class="header-tools">
+              <select class="select-input" id="baseline-dir-filter" aria-label="Filter baselines by directory">
+                <option value="">All directories</option>
+              </select>
+              <button class="btn btn-sm btn-primary" id="btn-create-baseline-view" type="button">Capture Baseline</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Baseline</th>
+                  <th>Files</th>
+                  <th>Manifest</th>
+                  <th>Created (UTC)</th>
+                  <th>State</th>
+                  <th class="col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="baselines-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Baseline Comparison -->
+      <section class="view" id="view-compare">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Compare Baselines or Live Disk</h2>
+          </div>
+          <div class="compare-controls">
+            <div class="form-field">
+              <label for="compare-source">Source Baseline (Before)</label>
+              <select class="select-input" id="compare-source"></select>
+            </div>
+            <div class="compare-arrow" aria-hidden="true">→</div>
+            <div class="form-field">
+              <label for="compare-target">Target State (After)</label>
+              <select class="select-input" id="compare-target"></select>
+            </div>
+            <button class="btn btn-primary" id="btn-run-compare" type="button">Run Comparison</button>
+          </div>
+        </div>
+
+        <div id="compare-results" class="hidden">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Integrity Score</span>
+              <strong class="kpi-value tabular" id="cmp-score">—</strong>
+              <span class="kpi-meta" id="cmp-manifest-match">—</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Unchanged</span>
+              <strong class="kpi-value tabular text-emerald" id="cmp-unchanged">0</strong>
+              <span class="kpi-meta">Exact SHA-256 &amp; mode match</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Modified / Metadata</span>
+              <strong class="kpi-value tabular text-amber" id="cmp-modified">0</strong>
+              <span class="kpi-meta" id="cmp-meta-detail">0 content · 0 mode</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Created / Deleted</span>
+              <strong class="kpi-value tabular text-rose" id="cmp-add-del">0</strong>
+              <span class="kpi-meta" id="cmp-add-del-detail">0 created · 0 deleted</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Diff Details</h2>
+              <div class="header-tools">
+                <select class="select-input" id="cmp-filter-status" aria-label="Filter diff status">
+                  <option value="">All changes</option>
+                  <option value="CREATED">Created</option>
+                  <option value="MODIFIED">Modified</option>
+                  <option value="DELETED">Deleted</option>
+                  <option value="PERMISSION_CHANGED">Permission Changed</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Severity</th>
+                    <th>Change</th>
+                    <th>Path</th>
+                    <th>Before SHA-256</th>
+                    <th>After SHA-256</th>
+                    <th>Size / Mode</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="compare-diff-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Change History & Alerts -->
+      <section class="view" id="view-events">
+        <div class="panel">
+          <div class="filter-bar">
+            <input type="search" class="text-input search-grow" id="ev-search" placeholder="Search path, SHA-256 hash, reason, or note…">
+            <select class="select-input" id="ev-filter-dir" aria-label="Filter by directory">
+              <option value="">All targets</option>
+            </select>
+            <select class="select-input" id="ev-filter-type" aria-label="Filter by event type">
+              <option value="">All types</option>
+              <option value="CREATED">Created</option>
+              <option value="MODIFIED">Modified</option>
+              <option value="DELETED">Deleted</option>
+              <option value="MOVED">Moved</option>
+              <option value="PERMISSION_CHANGED">Permission Changed</option>
+            </select>
+            <select class="select-input" id="ev-filter-severity" aria-label="Filter by severity">
+              <option value="">All severities</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+            </select>
+            <select class="select-input" id="ev-filter-ack" aria-label="Filter by acknowledgment status">
+              <option value="">All statuses</option>
+              <option value="false">Open / Unacknowledged</option>
+              <option value="true">Acknowledged</option>
+            </select>
+          </div>
+          <div class="toolbar-sub">
+            <span class="subtle-count" id="ev-count-label">Showing 0 events</span>
+            <div class="header-tools">
+              <button class="btn btn-sm btn-secondary" id="btn-ack-all" type="button">Acknowledge All</button>
+              <button class="btn btn-sm btn-ghost" id="btn-clear-acked" type="button">Clear Acknowledged</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table clickable-rows">
+              <thead>
+                <tr>
+                  <th>Detected (UTC)</th>
+                  <th>Severity</th>
+                  <th>Type</th>
+                  <th>Target</th>
+                  <th>Path</th>
+                  <th>SHA-256 Delta</th>
+                  <th>Source</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="events-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Investigation Reports -->
+      <section class="view" id="view-reports">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Generate Investigation Report</h2>
+          </div>
+          <form id="report-form" class="report-form-grid">
+            <div class="form-field">
+              <label for="rep-title">Report Title</label>
+              <input type="text" class="text-input" id="rep-title" placeholder="e.g., Weekly Integrity Audit — Demo Vault" required>
+            </div>
+            <div class="form-field">
+              <label for="rep-analyst">Analyst Name</label>
+              <input type="text" class="text-input" id="rep-analyst" value="Security Analyst">
+            </div>
+            <div class="form-field">
+              <label for="rep-dir">Scope Directory</label>
+              <select class="select-input" id="rep-dir">
+                <option value="">All monitored directories</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="rep-baseline">Baseline to Verify</label>
+              <select class="select-input" id="rep-baseline">
+                <option value="">Auto (Active baseline)</option>
+              </select>
+            </div>
+            <div class="form-field span-full">
+              <label for="rep-notes">Executive Notes / Incident Context</label>
+              <textarea class="textarea-input" id="rep-notes" rows="2" placeholder="Document ticket reference, suspected root cause, or remediation steps…"></textarea>
+            </div>
+            <div class="form-actions span-full">
+              <label class="toggle-inline" for="rep-live-scan">
+                <input type="checkbox" id="rep-live-scan" checked>
+                <span>Include fresh live SHA-256 verification scan</span>
+              </label>
+              <button class="btn btn-primary" type="submit" id="btn-generate-report">Generate Report</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Saved Investigation Reports</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Scope</th>
+                  <th>Analyst</th>
+                  <th>Integrity Score</th>
+                  <th>Events</th>
+                  <th>Created (UTC)</th>
+                  <th class="col-actions">Export</th>
+                </tr>
+              </thead>
+              <tbody id="reports-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Backdrop -->
+  <div class="modal-backdrop hidden" id="modal-backdrop"></div>
+
+  <!-- Modal: Add Directory -->
+  <div class="modal hidden" id="modal-add-dir" role="dialog" aria-modal="true" aria-labelledby="modal-add-dir-title">
+    <div class="modal-header">
+      <h2 id="modal-add-dir-title">Add Monitored Directory</h2>
+      <button class="icon-close" data-close-modal type="button" aria-label="Close">×</button>
+    </div>
+    <form id="form-add-dir">
+      <div class="modal-body">
+        <div class="form-field">
+          <label for="add-dir-name">Display Name</label>
+          <input type="text" class="text-input" id="add-dir-name" placeholder="e.g., Production Configs" required>
+        </div>
+        <div class="form-field">
+          <label for="add-dir-path">Absolute Directory Path</label>
+          <input type="text" class="text-input mono" id="add-dir-path" placeholder="/path/to/directory" required>
+        </div>
+        <div class="form-field">
+          <label for="add-dir-ignores">Ignore Patterns (comma or newline separated)</label>
+          <textarea class="textarea-input mono" id="add-dir-ignores" rows="3"></textarea>
+        </div>
+        <div class="check-group">
+          <label class="toggle-inline"><input type="checkbox" id="add-dir-recursive" checked><span>Monitor subdirectories recursively</span></label>
+          <label class="toggle-inline"><input type="checkbox" id="add-dir-baseline" checked><span>Capture initial SHA-256 baseline immediately</span></label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close-modal type="button">Cancel</button>
+        <button class="btn btn-primary" type="submit">Add Target</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal: Create Baseline -->
+  <div class="modal hidden" id="modal-create-baseline" role="dialog" aria-modal="true" aria-labelledby="modal-bl-title">
+    <div class="modal-header">
+      <h2 id="modal-bl-title">Capture New SHA-256 Baseline</h2>
+      <button class="icon-close" data-close-modal type="button" aria-label="Close">×</button>
+    </div>
+    <form id="form-create-baseline">
+      <div class="modal-body">
+        <div class="form-field">
+          <label for="bl-dir-select">Target Directory</label>
+          <select class="select-input" id="bl-dir-select" required></select>
+        </div>
+        <div class="form-field">
+          <label for="bl-name">Baseline Name</label>
+          <input type="text" class="text-input" id="bl-name" placeholder="e.g., Post-Patch Golden Baseline">
+        </div>
+        <div class="form-field">
+          <label for="bl-desc">Description</label>
+          <textarea class="textarea-input" id="bl-desc" rows="2" placeholder="Optional note explaining why this baseline was captured…"></textarea>
+        </div>
+        <label class="toggle-inline"><input type="checkbox" id="bl-set-active" checked><span>Set as active baseline for real-time Watchdog monitoring</span></label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close-modal type="button">Cancel</button>
+        <button class="btn btn-primary" type="submit">Capture Baseline</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal: Baseline Manifest Viewer -->
+  <div class="modal modal-wide hidden" id="modal-manifest" role="dialog" aria-modal="true" aria-labelledby="modal-manifest-title">
+    <div class="modal-header">
+      <div>
+        <h2 id="modal-manifest-title">Baseline Manifest</h2>
+        <p class="modal-sub mono" id="modal-manifest-sub"></p>
+      </div>
+      <button class="icon-close" data-close-modal type="button" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="search" class="text-input" id="manifest-search" placeholder="Filter files or SHA-256 hashes…">
+      <div class="table-wrap manifest-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Relative Path</th>
+              <th>SHA-256 Digest</th>
+              <th>Size</th>
+              <th>Mode</th>
+              <th>UID:GID</th>
+              <th>Modified (UTC)</th>
+            </tr>
+          </thead>
+          <tbody id="manifest-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close-modal type="button">Close</button>
+    </div>
+  </div>
+
+  <!-- Modal: Inline Report Preview -->
+  <div class="modal modal-xl hidden" id="modal-report-preview" role="dialog" aria-modal="true" aria-labelledby="modal-rep-title">
+    <div class="modal-header">
+      <h2 id="modal-rep-title">Report Preview</h2>
+      <div class="header-tools">
+        <button class="btn btn-sm btn-secondary" id="btn-print-report" type="button">Print / Save PDF</button>
+        <button class="icon-close" data-close-modal type="button" aria-label="Close">×</button>
+      </div>
+    </div>
+    <div class="modal-body iframe-body">
+      <iframe id="report-preview-frame" title="Investigation report preview"></iframe>
+    </div>
+  </div>
+
+  <!-- Slide-over Drawer: Event Forensic Detail -->
+  <aside class="drawer hidden" id="event-drawer" aria-label="Event forensic details">
+    <div class="drawer-header">
+      <div>
+        <span class="badge" id="drawer-severity">MEDIUM</span>
+        <h2 id="drawer-title">Event Details</h2>
+      </div>
+      <button class="icon-close" id="btn-close-drawer" type="button" aria-label="Close drawer">×</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <!-- Live Toast Container -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
